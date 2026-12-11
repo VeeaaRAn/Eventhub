@@ -1,0 +1,13 @@
+{% if messages %}
+<div class="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4">
+  {% for m in messages %}
+  <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 5000)" x-show="show" x-transition
+       class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg
+       {% if m.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% elif m.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-sky-200 bg-sky-50 text-sky-800{% endif %}">
+    <i data-lucide="{% if m.tags == 'error' %}alert-circle{% elif m.tags == 'success' %}check-circle-2{% else %}info{% endif %}" class="mt-0.5 h-4 w-4 shrink-0"></i>
+    <span class="flex-1">{{ m }}</span>
+    <button @click="show = false" class="opacity-60 hover:opacity-100" aria-label="Dismiss">✕</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

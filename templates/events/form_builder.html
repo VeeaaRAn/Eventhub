@@ -1,0 +1,138 @@
+{% extends "app.html" %}
+{% block title %}Registration form · {{ event.name }}{% endblock %}
+{% block content %}
+{% include "events/_header.html" %}
+
+{{ state|json_script:"fields-state" }}
+{{ presets|json_script:"field-presets" }}
+{{ field_types|json_script:"field-types" }}
+
+<form method="post" x-data="formBuilder" @submit="submit" class="grid gap-6 xl:grid-cols-[1fr_380px]">
+  {% csrf_token %}
+  <input type="hidden" name="payload" x-ref="payload">
+
+  <div class="space-y-4">
+    <section class="card">
+      <h2 class="mb-1 font-bold">Quick add</h2>
+      <p class="mb-3 text-sm text-slate-500">Common questions, one click each. Or add a custom field below.</p>
+      <div class="flex flex-wrap gap-2">
+        <template x-for="p in presets" :key="p.key">
+          <button type="button" class="badge px-3 py-1.5 ring-1 transition" :disabled="has(p.key)"
+                  :class="has(p.key) ? 'bg-slate-100 text-slate-400 ring-slate-200' : 'bg-white text-slate-700 ring-slate-300 hover:bg-indigo-50 hover:text-indigo-700 hover:ring-indigo-300'"
+                  @click="addField(p)"><span x-text="(has(p.key) ? '✓ ' : '+ ') + p.label"></span></button>
+        </template>
+        <button type="button" class="badge bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-700" @click="addField()">+ Custom field</button>
+      </div>
+    </section>
+
+    <template x-for="(f, i) in fields" :key="f._uid">
+      <div class="card p-0">
+        <div class="flex items-center gap-2 px-4 py-3">
+          <button type="button" class="rounded p-1 text-slate-400 hover:bg-slate-100" @click="open = open === f._uid ? null : f._uid"><span x-text="open === f._uid ? '▾' : '▸'"></span></button>
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-semibold"><span x-text="f.label || 'Untitled field'"></span><span x-show="f.required" class="text-red-500"> *</span></p>
+            <p class="text-xs text-slate-500" x-text="typeLabel(f.field_type) + (f.is_core ? ' · always included' : '')"></p>
+          </div>
+          <label class="flex items-center gap-1.5 text-xs text-slate-600" :class="f.is_core && 'opacity-50'"><input type="checkbox" x-model="f.required" :disabled="f.is_core"> Required</label>
+          <button type="button" class="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)" title="Move up">↑</button>
+          <button type="button" class="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" :disabled="i === fields.length - 1" @click="move(i, 1)" title="Move down">↓</button>
+          <button type="button" class="rounded p-1.5 text-red-500 hover:bg-red-50 disabled:opacity-30" :disabled="f.is_core" @click="fields.splice(i, 1)" title="Remove">✕</button>
+        </div>
+        <div x-show="open === f._uid" class="grid gap-3 border-t border-slate-100 p-4 sm:grid-cols-2">
+          <div><label class="label">Label</label><input class="input" x-model="f.label" maxlength="150"></div>
+          <div><label class="label">Field type</label>
+            <select class="input" x-model="f.field_type" :disabled="f.is_core">
+              <template x-for="t in types" :key="t[0]"><option :value="t[0]" x-text="t[1]" :selected="t[0] === f.field_type"></option></template>
+            </select></div>
+          <div><label class="label">Placeholder</label><input class="input" x-model="f.placeholder" maxlength="150"></div>
+          <div><label class="label">Help text</label><input class="input" x-model="f.help_text" maxlength="255"></div>
+
+          <template x-if="isChoice(f)">
+            <div class="sm:col-span-2">
+              <label class="label">Options</label>
+              <div class="space-y-2">
+                <template x-for="(o, j) in f.options" :key="j">
+                  <div class="flex gap-2"><input class="input" x-model="f.options[j]" placeholder="Option text"><button type="button" class="btn-secondary px-3" @click="f.options.splice(j, 1)">✕</button></div>
+                </template>
+              </div>
+              <button type="button" class="btn-secondary btn-sm mt-2" @click="f.options.push('')">+ Add option</button>
+            </div>
+          </template>
+          <template x-if="['short_text', 'long_text'].includes(f.field_type)">
+            <div class="grid grid-cols-2 gap-3 sm:col-span-2">
+              <div><label class="label">Min length</label><input type="number" min="0" class="input" x-model.number="f.min_length"></div>
+              <div><label class="label">Max length</label><input type="number" min="1" class="input" x-model.number="f.max_length"></div>
+            </div>
+          </template>
+          <template x-if="f.field_type === 'number'">
+            <div class="grid grid-cols-2 gap-3 sm:col-span-2">
+              <div><label class="label">Min value</label><input type="number" step="any" class="input" x-model.number="f.min_value"></div>
+              <div><label class="label">Max value</label><input type="number" step="any" class="input" x-model.number="f.max_value"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+
+    <div class="flex justify-end"><button class="btn-primary"><i data-lucide="save" class="h-4 w-4"></i> Save form</button></div>
+  </div>
+
+  {# Live preview of what participants will see #}
+  <aside class="xl:sticky xl:top-6 xl:self-start">
+    <div class="card">
+      <p class="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500"><i data-lucide="eye" class="h-3.5 w-3.5"></i> Live preview</p>
+      <div class="space-y-4">
+        <template x-for="f in fields" :key="'p' + f._uid">
+          <div>
+            <label class="label"><span x-text="f.label || 'Untitled field'"></span><span x-show="f.required" class="text-red-500"> *</span></label>
+            <template x-if="f.field_type === 'long_text'"><textarea class="input" rows="3" :placeholder="f.placeholder" disabled></textarea></template>
+            <template x-if="f.field_type === 'dropdown'"><select class="input" disabled><option>Select…</option></select></template>
+            <template x-if="f.field_type === 'radio' || f.field_type === 'checkbox'">
+              <div class="space-y-1.5"><template x-for="o in f.options.filter(Boolean)"><label class="flex items-center gap-2 text-sm"><input :type="f.field_type" disabled> <span x-text="o"></span></label></template></div>
+            </template>
+            <template x-if="f.field_type === 'file'"><input type="file" class="text-sm" disabled></template>
+            <template x-if="!['long_text', 'dropdown', 'radio', 'checkbox', 'file'].includes(f.field_type)">
+              <input class="input" :type="inputType(f.field_type)" :placeholder="f.placeholder" disabled>
+            </template>
+            <p x-show="f.help_text" class="mt-1 text-xs text-slate-500" x-text="f.help_text"></p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </aside>
+</form>
+{% endblock %}
+
+{% block head %}
+<script>
+document.addEventListener('alpine:init', () => {
+  let uid = 0;
+  Alpine.data('formBuilder', () => ({
+    fields: JSON.parse(document.getElementById('fields-state').textContent).map(f => ({ ...f, options: f.options || [], _uid: ++uid })),
+    presets: JSON.parse(document.getElementById('field-presets').textContent),
+    types: JSON.parse(document.getElementById('field-types').textContent),
+    open: null,
+    has(key) { return this.fields.some(f => f.key === key); },
+    isChoice(f) { return ['dropdown', 'radio', 'checkbox'].includes(f.field_type); },
+    typeLabel(t) { return (this.types.find(x => x[0] === t) || [t, t])[1]; },
+    inputType(t) { return { email: 'email', phone: 'tel', number: 'number', date: 'date' }[t] || 'text'; },
+    addField(preset) {
+      const f = { id: null, label: 'New question', key: '', field_type: 'short_text', required: false, placeholder: '', help_text: '',
+                  options: [], min_length: null, max_length: null, min_value: null, max_value: null, is_core: false,
+                  ...(preset ? JSON.parse(JSON.stringify(preset)) : {}), _uid: ++uid };
+      this.fields.push(f);
+      this.open = f._uid;
+    },
+    move(i, d) { this.fields.splice(i + d, 0, this.fields.splice(i, 1)[0]); },
+    submit() {
+      // Strip the UI-only _uid; empty number inputs become null.
+      const clean = this.fields.map(({ _uid, ...f }) => {
+        ['min_length', 'max_length', 'min_value', 'max_value'].forEach(k => { if (f[k] === '' || Number.isNaN(f[k])) f[k] = null; });
+        return f;
+      });
+      this.$refs.payload.value = JSON.stringify(clean);
+    },
+  }));
+});
+</script>
+{% endblock %}

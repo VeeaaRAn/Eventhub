@@ -1,0 +1,13 @@
+Hi {{ reg.full_name }},
+
+You're registered for {{ event.name }}!
+
+Registration ID: {{ reg.registration_id }}
+Ticket: {{ reg.ticket_category.name }}
+Date: {{ event.date|date:"l, j F Y" }}, {{ event.start_time|time:"g:i A" }} - {{ event.end_time|time:"g:i A" }}
+Where: {% if event.mode == 'online' %}Online{% else %}{{ event.venue }}{% endif %}
+
+View your ticket and QR code: {{ confirmation_url }}
+
+See you there,
+{{ event.organizer_name|default:event.organization.name }}

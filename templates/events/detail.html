@@ -1,0 +1,114 @@
+{% extends "app.html" %}
+{% block title %}{{ event.name }} · EventHub{% endblock %}
+{% block content %}
+{% include "events/_header.html" %}
+
+{# Public link #}
+<div class="card mb-6 flex flex-wrap items-center gap-3" x-data="{ copied: false }">
+  <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><i data-lucide="link" class="h-5 w-5"></i></span>
+  <div class="min-w-0 flex-1">
+    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Public link</p>
+    <p class="truncate font-mono text-sm">{{ public_url }}</p>
+  </div>
+  {% if event.status == 'published' %}
+    <a href="{{ public_url }}" target="_blank" class="btn-secondary btn-sm"><i data-lucide="external-link" class="h-3.5 w-3.5"></i> Open</a>
+  {% else %}
+    <span class="text-xs text-amber-700">Publish the event to make this link work.</span>
+  {% endif %}
+  <button type="button" class="btn-secondary btn-sm" @click="navigator.clipboard.writeText('{{ public_url|escapejs }}'); copied = true; setTimeout(() => copied = false, 1500)">
+    <i data-lucide="copy" class="h-3.5 w-3.5"></i> <span x-text="copied ? 'Copied!' : 'Copy'"></span>
+  </button>
+</div>
+
+{# Stats #}
+<div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="card"><p class="text-sm text-slate-500">Registrations</p><p class="mt-1 text-3xl font-extrabold">{{ total }}</p></div>
+  <div class="card"><p class="text-sm text-slate-500">Seats remaining</p><p class="mt-1 text-3xl font-extrabold">{{ seats_left }}</p></div>
+  <div class="card"><p class="text-sm text-slate-500">Ticket categories</p><p class="mt-1 text-3xl font-extrabold">{{ tickets|length }}</p></div>
+  <div class="card"><p class="text-sm text-slate-500">{% if days_to_go >= 0 %}Days to go{% else %}Days since{% endif %}</p><p class="mt-1 text-3xl font-extrabold">{{ days_abs }}</p></div>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="space-y-6 lg:col-span-2">
+    <section class="card">
+      <h2 class="mb-4 font-bold">Registrations by ticket</h2>
+      {% for t in tickets %}
+        <div class="mb-4 last:mb-0">
+          <div class="mb-1 flex justify-between text-sm"><span class="font-medium">{{ t.name }}</span><span class="text-slate-500">{{ t.reg_count }} / {{ t.quantity }} · {{ t.remaining }} left</span></div>
+          <div class="h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style="width: {{ t.percent }}%"></div></div>
+        </div>
+      {% empty %}
+        <p class="text-sm text-slate-500">No ticket categories. <a class="text-indigo-600 hover:underline" href="{% url 'events:tickets' event.pk %}">Add one</a>.</p>
+      {% endfor %}
+    </section>
+
+    <section class="card">
+      <h2 class="mb-4 font-bold">Registrations over time</h2>
+      {% if chart.values %}
+        <div class="h-56"><canvas id="regChart"></canvas></div>
+        {{ chart|json_script:"chart-data" }}
+      {% else %}
+        <p class="py-8 text-center text-sm text-slate-500">The chart appears once people start registering.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="mb-4 flex items-center justify-between"><h2 class="font-bold">Latest registrations</h2><a href="{% url 'registrations:participants' event.pk %}" class="text-sm font-medium text-indigo-600 hover:underline">View all</a></div>
+      {% for r in recent %}
+        <a href="{% url 'registrations:participant_detail' event.pk r.pk %}" class="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">{{ r.full_name|first|upper }}</span>
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ r.full_name }}</p><p class="truncate text-xs text-slate-500">{{ r.email }}</p></div>
+          <span class="badge bg-slate-100 text-slate-700">{{ r.ticket_category.name }}</span>
+        </a>
+      {% empty %}
+        <p class="py-6 text-center text-sm text-slate-500">No registrations yet.</p>
+      {% endfor %}
+    </section>
+  </div>
+
+  <div class="space-y-6">
+    <section class="card">
+      <h2 class="mb-4 font-bold">Setup checklist</h2>
+      <ul class="space-y-3">
+        {% for label, done, url in checklist %}
+        <li class="flex items-center gap-3 text-sm">
+          <span class="flex h-6 w-6 items-center justify-center rounded-full {% if done %}bg-emerald-500 text-white{% else %}border-2 border-slate-300{% endif %}">{% if done %}✓{% endif %}</span>
+          {% if url %}<a href="{% url url event.pk %}" class="{% if done %}text-slate-500{% else %}font-medium hover:text-indigo-600{% endif %}">{{ label }}</a>{% else %}<span class="{% if done %}text-slate-500{% else %}font-medium{% endif %}">{{ label }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="mb-4 font-bold">Event actions</h2>
+      <div class="space-y-2">
+        {% if event.status != 'cancelled' %}
+          {% if event.registrations_closed %}
+            <form method="post" action="{% url 'events:action' event.pk 'reopen' %}">{% csrf_token %}<button class="btn-secondary w-full justify-start"><i data-lucide="lock-open" class="h-4 w-4"></i> Reopen registrations</button></form>
+          {% else %}
+            <form method="post" action="{% url 'events:action' event.pk 'close' %}">{% csrf_token %}<button class="btn-secondary w-full justify-start"><i data-lucide="lock" class="h-4 w-4"></i> Close registrations</button></form>
+          {% endif %}
+          <form method="post" action="{% url 'events:action' event.pk 'cancel' %}" onsubmit="return confirm('Cancel this event? Registrations will close and the page will show it as cancelled.')">{% csrf_token %}<button class="btn-danger w-full justify-start"><i data-lucide="ban" class="h-4 w-4"></i> Cancel event</button></form>
+        {% else %}
+          <form method="post" action="{% url 'events:action' event.pk 'unpublish' %}">{% csrf_token %}<button class="btn-secondary w-full justify-start"><i data-lucide="rotate-ccw" class="h-4 w-4"></i> Restore as draft</button></form>
+        {% endif %}
+        <form method="post" action="{% url 'events:action' event.pk 'delete' %}" onsubmit="return confirm('Delete this event and all {{ total }} registrations permanently? This cannot be undone.')">{% csrf_token %}<button class="btn-danger w-full justify-start"><i data-lucide="trash-2" class="h-4 w-4"></i> Delete event</button></form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart.values %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script>
+  const d = JSON.parse(document.getElementById('chart-data').textContent);
+  new Chart(document.getElementById('regChart'), {
+    type: 'line',
+    data: { labels: d.labels, datasets: [{ label: 'Registrations', data: d.values, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.12)', fill: true, tension: .35 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+</script>
+{% endif %}
+{% endblock %}

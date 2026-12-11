@@ -1,0 +1,9 @@
+{# One Django form field with label, help text and inline errors. Usage: {% include "partials/field.html" with field=form.email %} #}
+<div class="{% if field.field.widget.input_type == 'radio' or field.field.widget.input_type == 'checkbox' %}choice-list{% endif %}">
+  <label for="{{ field.id_for_label }}" class="label">
+    {{ field.label }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}
+  </label>
+  {{ field }}
+  {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="mt-1 flex items-center gap-1 text-xs text-red-600"><i data-lucide="alert-circle" class="h-3 w-3"></i>{{ error }}</p>{% endfor %}
+</div>

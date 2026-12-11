@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{# Split-screen layout for login/signup. Child templates fill the "form" block. #}
+{% block body %}
+<div class="grid min-h-screen lg:grid-cols-2">
+  <div class="relative hidden overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-2xl"></div>
+    <div class="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-fuchsia-400/30 blur-3xl"></div>
+    <a href="/" class="relative flex items-center gap-2 text-xl font-extrabold"><i data-lucide="calendar-heart" class="h-6 w-6"></i> EventHub</a>
+    <div class="relative max-w-md">
+      <h2 class="text-4xl font-extrabold leading-tight">Launch beautiful event pages in minutes.</h2>
+      <p class="mt-4 text-lg text-indigo-100">Build a landing page, design your registration form, set ticket limits and track every sign-up, without writing code.</p>
+      <ul class="mt-8 space-y-3 text-indigo-50">
+        <li class="flex items-center gap-3"><i data-lucide="layout-template" class="h-5 w-5"></i> No-code landing page builder with preview</li>
+        <li class="flex items-center gap-3"><i data-lucide="list-checks" class="h-5 w-5"></i> Custom registration forms</li>
+        <li class="flex items-center gap-3"><i data-lucide="ticket" class="h-5 w-5"></i> Ticket categories, QR tickets, CSV export</li>
+      </ul>
+    </div>
+    <p class="relative text-sm text-indigo-200">Free registrations. No payment setup needed.</p>
+  </div>
+  <div class="flex items-center justify-center px-4 py-12 sm:px-8">
+    <div class="w-full {% block width %}max-w-md{% endblock %}">
+      <a href="/" class="mb-8 flex items-center gap-2 text-xl font-extrabold text-indigo-600 lg:hidden"><i data-lucide="calendar-heart" class="h-6 w-6"></i> EventHub</a>
+      {% block form %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

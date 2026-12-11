@@ -1,0 +1,7 @@
+<div class="mt-6 flex flex-wrap gap-2 text-sm">
+  <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur"><i data-lucide="calendar" class="h-4 w-4"></i> {{ event.date|date:"D, j M Y" }}</span>
+  <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur"><i data-lucide="clock" class="h-4 w-4"></i> {{ event.start_time|time:"g:i A" }} – {{ event.end_time|time:"g:i A" }}</span>
+  <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur"><i data-lucide="{% if event.mode == 'online' %}globe{% else %}map-pin{% endif %}" class="h-4 w-4"></i> {% if event.mode == 'online' %}Online event{% else %}{{ event.venue }}{% endif %}</span>
+  {% if not block_reason %}<span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur"><i data-lucide="ticket" class="h-4 w-4"></i> {{ seats_left }} seat{{ seats_left|pluralize }} left</span>{% endif %}
+  {% if event.promo_video_url %}<a href="{{ event.promo_video_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur hover:bg-white/25"><i data-lucide="play-circle" class="h-4 w-4"></i> Watch promo</a>{% endif %}
+</div>

@@ -1,0 +1,8 @@
+{% if images %}
+<section>
+  <h2 class="mb-5 flex items-center gap-3 text-2xl font-extrabold sm:text-3xl"><span class="accent-bg h-8 w-1.5 rounded-full"></span>Gallery</h2>
+  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    {% for img in images %}<a href="{{ img.image.url }}" target="_blank"><img src="{{ img.image.url }}" alt="{{ img.caption }}" class="aspect-square w-full rounded-2xl object-cover transition hover:opacity-90"></a>{% endfor %}
+  </div>
+</section>
+{% endif %}

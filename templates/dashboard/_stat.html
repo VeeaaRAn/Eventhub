@@ -1,0 +1,6 @@
+{# Animated stat card. Params: label, value, icon, from, to (Tailwind gradient classes), delay (ms). #}
+<div class="stat-card reveal card" style="animation-delay: {{ delay }}ms">
+  <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br {{ from }} {{ to }} text-white shadow-lg"><i data-lucide="{{ icon }}" class="h-5 w-5"></i></span>
+  <p class="mt-4 text-sm text-slate-500">{{ label }}</p>
+  <p class="text-3xl font-extrabold tabular-nums" x-data="counter({{ value }})" x-init="run()" x-text="shown">{{ value }}</p>
+</div>

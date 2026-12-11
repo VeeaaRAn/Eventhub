@@ -1,0 +1,256 @@
+{% extends "app.html" %}
+{% block title %}Dashboard · EventHub{% endblock %}
+
+{% block head %}
+<style>
+  @keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(14px, -18px); } }
+  .reveal { animation: fade-up .55s cubic-bezier(.2, .7, .2, 1) both; }
+  .blob { animation: float 9s ease-in-out infinite; }
+  .stat-card { position: relative; transition: transform .2s ease, box-shadow .2s ease; }
+  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -18px rgba(79, 70, 229, .45); }
+  .stat-card::before { content: ""; position: absolute; inset: 0; border-radius: 1rem; padding: 1px; opacity: 0; transition: opacity .2s;
+    background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .stat-card:hover::before { opacity: 1; }
+  .bar-fill { transition: width 1.1s cubic-bezier(.2, .7, .2, 1); }
+  @media (prefers-reduced-motion: reduce) { .reveal, .blob { animation: none; } .bar-fill { transition: none; } }
+</style>
+<script>
+document.addEventListener('alpine:init', () => {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Counts a number up from 0 with an ease-out curve.
+  Alpine.data('counter', (target) => ({
+    shown: reduced ? target : 0,
+    run() {
+      if (reduced || !target) return;
+      const t0 = performance.now(), dur = 900;
+      const step = (t) => {
+        const p = Math.min((t - t0) / dur, 1);
+        this.shown = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    },
+  }));
+
+  // Live countdown to an ISO datetime.
+  Alpine.data('countdown', (iso) => ({
+    days: 0, hours: 0, mins: 0, secs: 0,
+    start() {
+      const end = new Date(iso).getTime();
+      const tick = () => {
+        let s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+        this.days = Math.floor(s / 86400); s %= 86400;
+        this.hours = Math.floor(s / 3600); s %= 3600;
+        this.mins = Math.floor(s / 60); this.secs = s % 60;
+      };
+      tick();
+      setInterval(tick, 1000);
+    },
+  }));
+});
+</script>
+{% endblock %}
+
+{% block content %}
+{# ───────────── Hero ───────────── #}
+<section class="reveal relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-8">
+  <div class="blob absolute -right-16 -top-20 h-72 w-72 rounded-full bg-white/15 blur-3xl"></div>
+  <div class="blob absolute -bottom-24 left-1/3 h-72 w-72 rounded-full bg-fuchsia-300/30 blur-3xl" style="animation-delay: -4s"></div>
+  <div class="relative grid items-center gap-6 lg:grid-cols-[1fr_auto]">
+    <div>
+      <p class="text-sm font-medium text-white/80">{{ greeting }} 👋</p>
+      <h1 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{{ request.org.name }}</h1>
+      <p class="mt-2 max-w-xl text-white/80">
+        {% if total_events %}You have <strong class="text-white">{{ active_events }} live event{{ active_events|pluralize }}</strong>{% if draft_events %} and {{ draft_events }} draft{{ draft_events|pluralize }}{% endif %}. {{ this_week }} new registration{{ this_week|pluralize }} this week.
+        {% else %}Create your first event and start collecting registrations in minutes.{% endif %}
+      </p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="{% url 'events:create' %}" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"><i data-lucide="plus" class="h-4 w-4"></i> Create event</a>
+        <a href="{% url 'events:list' %}" class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-5 py-2.5 text-sm font-semibold ring-1 ring-white/30 backdrop-blur transition hover:bg-white/25"><i data-lucide="calendar-days" class="h-4 w-4"></i> All events</a>
+      </div>
+    </div>
+
+    {% if next_event %}
+    <a href="{% url 'events:detail' next_event.pk %}" class="group block rounded-2xl bg-white/10 p-5 ring-1 ring-white/25 backdrop-blur transition hover:bg-white/15 lg:w-80"
+       x-data="countdown('{{ next_event_start }}')" x-init="start()">
+      <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/70"><i data-lucide="timer" class="h-3.5 w-3.5"></i> Next event</p>
+      <p class="mt-1 truncate text-lg font-bold">{{ next_event.name }}</p>
+      <p class="text-sm text-white/70">{{ next_event.date|date:"D, j M" }} · {{ next_event.start_time|time:"g:i A" }}</p>
+      <div class="mt-4 grid grid-cols-4 gap-2 text-center">
+        <template x-for="part in [['d', days], ['h', hours], ['m', mins], ['s', secs]]" :key="part[0]">
+          <div class="rounded-xl bg-white/15 py-2">
+            <p class="text-xl font-extrabold tabular-nums" x-text="String(part[1]).padStart(2, '0')"></p>
+            <p class="text-[10px] uppercase text-white/70" x-text="part[0]"></p>
+          </div>
+        </template>
+      </div>
+      <p class="mt-3 text-xs text-white/70 transition group-hover:text-white">Manage event →</p>
+    </a>
+    {% endif %}
+  </div>
+</section>
+
+{# ───────────── Stats ───────────── #}
+<div class="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {% include "dashboard/_stat.html" with label="Total events" value=total_events icon="calendar-days" from="from-indigo-500" to="to-blue-500" delay="80" %}
+  {% include "dashboard/_stat.html" with label="Live events" value=active_events icon="radio" from="from-emerald-500" to="to-teal-500" delay="160" %}
+  {% include "dashboard/_stat.html" with label="Total registrations" value=total_registrations icon="users" from="from-violet-500" to="to-fuchsia-500" delay="240" %}
+  <div class="stat-card reveal card" style="animation-delay: 320ms">
+    <div class="flex items-start justify-between">
+      <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-orange-500/30"><i data-lucide="trending-up" class="h-5 w-5"></i></span>
+      <span class="badge {% if trend >= 0 %}bg-emerald-50 text-emerald-700{% else %}bg-red-50 text-red-700{% endif %}">{% if trend >= 0 %}▲{% else %}▼{% endif %} {{ trend_abs }}%</span>
+    </div>
+    <p class="mt-4 text-sm text-slate-500">This week</p>
+    <p class="text-3xl font-extrabold tabular-nums" x-data="counter({{ this_week }})" x-init="run()" x-text="shown">{{ this_week }}</p>
+    <p class="text-xs text-slate-400">vs. previous 7 days</p>
+  </div>
+</div>
+
+{# ───────────── Chart + capacity ───────────── #}
+<div class="mb-8 grid gap-6 lg:grid-cols-3">
+  <section class="reveal card lg:col-span-2" style="animation-delay: 380ms">
+    <div class="mb-4 flex items-center justify-between">
+      <div><h2 class="font-bold">Registrations</h2><p class="text-xs text-slate-500">Last 14 days, all events</p></div>
+      <span class="badge bg-indigo-50 text-indigo-700">{{ total_registrations }} total</span>
+    </div>
+    <div class="h-64"><canvas id="regChart"></canvas></div>
+    {{ chart|json_script:"chart-data" }}
+  </section>
+
+  <section class="reveal card" style="animation-delay: 440ms" x-data="{ ready: false }" x-init="setTimeout(() => ready = true, 300)">
+    <h2 class="font-bold">Seats filled</h2>
+    <p class="mb-5 text-xs text-slate-500">Upcoming events by registrations</p>
+    <div class="space-y-5">
+      {% for e in top_events %}
+      <a href="{% url 'events:detail' e.pk %}" class="group block">
+        <div class="mb-1.5 flex justify-between gap-2 text-sm">
+          <span class="truncate font-semibold group-hover:text-indigo-600">{{ e.name }}</span>
+          <span class="shrink-0 tabular-nums text-slate-500">{{ e.reg_count }}/{{ e.capacity|default:0 }}</span>
+        </div>
+        <div class="h-2.5 overflow-hidden rounded-full bg-slate-100">
+          <div class="bar-fill h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" :style="`width: ${ready ? {{ e.percent }} : 0}%`"></div>
+        </div>
+      </a>
+      {% empty %}
+      <div class="py-8 text-center">
+        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><i data-lucide="bar-chart-3" class="h-6 w-6"></i></span>
+        <p class="mt-2 text-sm text-slate-500">No upcoming events yet.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{# ───────────── Events tabs + quick actions ───────────── #}
+<div class="mb-8 grid gap-6 lg:grid-cols-3">
+  <section class="reveal card lg:col-span-2" style="animation-delay: 500ms" x-data="{ tab: 'upcoming' }">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-bold">Your events</h2>
+      <div class="flex rounded-xl bg-slate-100 p-1 text-sm font-medium">
+        <button @click="tab = 'upcoming'" class="rounded-lg px-3 py-1.5 transition" :class="tab === 'upcoming' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">Upcoming</button>
+        <button @click="tab = 'past'" class="rounded-lg px-3 py-1.5 transition" :class="tab === 'past' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">Past</button>
+        <button @click="tab = 'drafts'" class="rounded-lg px-3 py-1.5 transition" :class="tab === 'drafts' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'">Drafts{% if draft_events %} <span class="ml-1 rounded-full bg-amber-100 px-1.5 text-xs text-amber-700">{{ draft_events }}</span>{% endif %}</button>
+      </div>
+    </div>
+    <div x-show="tab === 'upcoming'" x-transition.opacity>{% include "dashboard/_event_rows.html" with rows=upcoming_events empty="No upcoming events." %}</div>
+    <div x-show="tab === 'past'" x-transition.opacity x-cloak>{% include "dashboard/_event_rows.html" with rows=past_events empty="No past events yet." muted=True %}</div>
+    <div x-show="tab === 'drafts'" x-transition.opacity x-cloak>{% include "dashboard/_event_rows.html" with rows=drafts empty="No drafts. Everything is published!" %}</div>
+  </section>
+
+  <section class="reveal card" style="animation-delay: 560ms">
+    <h2 class="mb-4 font-bold">Quick actions</h2>
+    <div class="grid grid-cols-2 gap-3">
+      <a href="{% url 'events:create' %}" class="group rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4 ring-1 ring-indigo-100 transition hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow transition group-hover:scale-110"><i data-lucide="plus" class="h-5 w-5"></i></span>
+        <p class="mt-3 text-sm font-semibold">New event</p>
+      </a>
+      <a href="{% url 'events:list' %}" class="group rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 p-4 ring-1 ring-emerald-100 transition hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow transition group-hover:scale-110"><i data-lucide="layout-grid" class="h-5 w-5"></i></span>
+        <p class="mt-3 text-sm font-semibold">All events</p>
+      </a>
+      {% if next_event %}
+      <a href="{% url 'events:landing' next_event.pk %}" class="group rounded-2xl bg-gradient-to-br from-fuchsia-50 to-pink-50 p-4 ring-1 ring-fuchsia-100 transition hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-pink-500 text-white shadow transition group-hover:scale-110"><i data-lucide="layout-template" class="h-5 w-5"></i></span>
+        <p class="mt-3 text-sm font-semibold">Edit page</p>
+      </a>
+      <a href="{% url 'registrations:participants' next_event.pk %}" class="group rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 p-4 ring-1 ring-amber-100 transition hover:-translate-y-0.5 hover:shadow-md">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow transition group-hover:scale-110"><i data-lucide="users" class="h-5 w-5"></i></span>
+        <p class="mt-3 text-sm font-semibold">Participants</p>
+      </a>
+      {% endif %}
+    </div>
+    {% if next_event %}<p class="mt-3 text-xs text-slate-400">Page and participant shortcuts open your next event.</p>{% endif %}
+  </section>
+</div>
+
+{# ───────────── Recent registrations ───────────── #}
+<section class="reveal card" style="animation-delay: 620ms" x-data="{ q: '' }">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-bold">Recent registrations</h2>
+    {% if recent_registrations %}
+    <div class="relative w-full sm:w-64">
+      <i data-lucide="search" class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"></i>
+      <input x-model="q" class="input pl-9" placeholder="Filter by name, email, event…">
+    </div>
+    {% endif %}
+  </div>
+  {% if recent_registrations %}
+  <ul class="divide-y divide-slate-100">
+    {% for r in recent_registrations %}
+    <li x-show="!q || $el.dataset.search.includes(q.toLowerCase())" x-transition.opacity
+        data-search="{{ r.full_name|lower }} {{ r.email|lower }} {{ r.event.name|lower }} {{ r.ticket_category.name|lower }}">
+      <a href="{% url 'registrations:participant_detail' r.event_id r.pk %}" class="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 transition hover:bg-slate-50">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-bold text-white shadow-sm
+          {% cycle 'from-indigo-500 to-violet-500' 'from-emerald-500 to-teal-500' 'from-fuchsia-500 to-pink-500' 'from-amber-400 to-orange-500' 'from-sky-500 to-blue-500' %}">{{ r.full_name|first|upper }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold">{{ r.full_name }}</p>
+          <p class="truncate text-xs text-slate-500">{{ r.email }} · {{ r.event.name }}</p>
+        </div>
+        <span class="badge hidden bg-indigo-50 text-indigo-700 sm:inline-flex">{{ r.ticket_category.name }}</span>
+        <span class="hidden w-24 shrink-0 text-right text-xs text-slate-400 md:block">{{ r.created_at|timesince }} ago</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="flex flex-col items-center py-10 text-center">
+    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-fuchsia-100 text-indigo-600"><i data-lucide="inbox" class="h-7 w-7"></i></span>
+    <p class="mt-3 font-semibold">No registrations yet</p>
+    <p class="text-sm text-slate-500">Publish an event and share its link to start getting sign-ups.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script>
+  // Gradient area chart of registrations per day
+  (() => {
+    const d = JSON.parse(document.getElementById('chart-data').textContent);
+    const ctx = document.getElementById('regChart').getContext('2d');
+    const fill = ctx.createLinearGradient(0, 0, 0, 260);
+    fill.addColorStop(0, 'rgba(139, 92, 246, .35)');
+    fill.addColorStop(1, 'rgba(139, 92, 246, 0)');
+    const line = ctx.createLinearGradient(0, 0, ctx.canvas.width, 0);
+    line.addColorStop(0, '#6366f1'); line.addColorStop(.5, '#a855f7'); line.addColorStop(1, '#ec4899');
+    new Chart(ctx, {
+      type: 'line',
+      data: { labels: d.labels, datasets: [{ data: d.values, borderColor: line, backgroundColor: fill, fill: true, tension: .4,
+        borderWidth: 3, pointRadius: 0, pointHoverRadius: 6, pointHoverBackgroundColor: '#fff', pointHoverBorderColor: '#8b5cf6', pointHoverBorderWidth: 3 }] },
+      options: {
+        maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0f172a', padding: 10, cornerRadius: 10, displayColors: false,
+          callbacks: { label: c => `${c.parsed.y} registration${c.parsed.y === 1 ? '' : 's'}` } } },
+        scales: { x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 7 } },
+                  y: { beginAtZero: true, ticks: { precision: 0, color: '#94a3b8' }, grid: { color: '#f1f5f9' }, border: { display: false } } },
+        animation: { duration: 1200, easing: 'easeOutQuart' },
+      },
+    });
+  })();
+</script>
+{% endblock %}
+

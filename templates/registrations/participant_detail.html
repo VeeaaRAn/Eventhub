@@ -1,0 +1,29 @@
+{% extends "app.html" %}
+{% block title %}{{ reg.full_name }} · {{ event.name }}{% endblock %}
+{% block content %}
+{% include "events/_header.html" %}
+<a href="{% url 'registrations:participants' event.pk %}" class="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><i data-lucide="arrow-left" class="h-4 w-4"></i> All participants</a>
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="card lg:col-span-2">
+    <div class="mb-6 flex items-center gap-4">
+      <span class="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">{{ reg.full_name|first|upper }}</span>
+      <div><h2 class="text-xl font-bold">{{ reg.full_name }}</h2><p class="text-slate-500">{{ reg.email }}</p></div>
+    </div>
+    <dl class="divide-y divide-slate-100">
+      {% for label, value in rows %}
+      <div class="grid gap-1 py-3 sm:grid-cols-3"><dt class="text-sm text-slate-500">{{ label }}</dt><dd class="text-sm font-medium sm:col-span-2">{{ value|default:"—" }}</dd></div>
+      {% endfor %}
+      {% for f in files %}
+      <div class="grid gap-1 py-3 sm:grid-cols-3"><dt class="text-sm text-slate-500">Uploaded file ({{ f.field_key }})</dt><dd class="sm:col-span-2"><a href="{{ f.file.url }}" target="_blank" class="text-sm font-medium text-indigo-600 hover:underline">Download</a></dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+  <div class="card h-fit space-y-4">
+    <div><p class="text-xs uppercase tracking-wide text-slate-500">Registration ID</p><p class="font-mono font-semibold">{{ reg.registration_id }}</p></div>
+    <div><p class="text-xs uppercase tracking-wide text-slate-500">Ticket</p><span class="badge mt-1 bg-indigo-50 text-indigo-700">{{ reg.ticket_category.name }}</span></div>
+    <div><p class="text-xs uppercase tracking-wide text-slate-500">Registered</p><p class="text-sm">{{ reg.created_at|date:"j M Y, g:i A" }}</p></div>
+    <div><p class="text-xs uppercase tracking-wide text-slate-500">Confirmation email</p><p class="text-sm">{% if reg.confirmation_sent %}Sent ✓{% else %}Not sent{% endif %}</p></div>
+  </div>
+</div>
+{% endblock %}

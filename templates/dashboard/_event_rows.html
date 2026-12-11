@@ -1,0 +1,20 @@
+{# List of event rows for the dashboard tabs. Params: rows, empty (text), muted (bool). #}
+{% for e in rows %}
+<a href="{% url 'events:detail' e.pk %}" class="group -mx-2 flex items-center gap-4 rounded-xl px-2 py-3 transition hover:bg-gradient-to-r hover:from-indigo-50/70 hover:to-transparent">
+  <div class="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl {% if muted %}bg-slate-100 text-slate-500{% else %}bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25{% endif %} transition group-hover:scale-105">
+    <span class="text-[10px] font-bold uppercase opacity-80">{{ e.date|date:"M" }}</span>
+    <span class="text-xl font-extrabold leading-none">{{ e.date|date:"j" }}</span>
+  </div>
+  <div class="min-w-0 flex-1">
+    <p class="truncate font-semibold group-hover:text-indigo-700">{{ e.name }}</p>
+    <p class="mt-0.5 flex items-center gap-3 text-xs text-slate-500">
+      <span class="inline-flex items-center gap-1"><i data-lucide="clock" class="h-3 w-3"></i>{{ e.start_time|time:"g:i A" }}</span>
+      <span class="inline-flex items-center gap-1"><i data-lucide="users" class="h-3 w-3"></i>{{ e.reg_count }} registered</span>
+    </p>
+  </div>
+  <div class="hidden sm:block">{% include "partials/status_badge.html" with event=e %}</div>
+  <i data-lucide="chevron-right" class="h-4 w-4 text-slate-300 transition group-hover:translate-x-1 group-hover:text-indigo-500"></i>
+</a>
+{% empty %}
+<p class="py-10 text-center text-sm text-slate-500">{{ empty }}</p>
+{% endfor %}

@@ -1,0 +1,18 @@
+{% extends "partials/auth_shell.html" %}
+{% block title %}Log in · EventHub{% endblock %}
+{% block form %}
+<h1 class="text-3xl font-extrabold tracking-tight">Welcome back</h1>
+<p class="mt-2 text-slate-500">Log in to manage your events.</p>
+{% if form.non_field_errors %}
+  <div class="mt-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><i data-lucide="alert-circle" class="h-4 w-4"></i> {{ form.non_field_errors|join:" " }}</div>
+{% endif %}
+<form method="post" class="mt-6 space-y-4" x-data="{ loading: false }" @submit="loading = true">
+  {% csrf_token %}
+  {% include "partials/field.html" with field=form.email %}
+  {% include "partials/field.html" with field=form.password %}
+  <button class="btn-primary w-full py-2.5" :disabled="loading">
+    <span x-show="!loading">Log in</span><span x-show="loading" x-cloak>Logging in…</span>
+  </button>
+</form>
+<p class="mt-6 text-center text-sm text-slate-500">New here? <a href="{% url 'accounts:signup' %}" class="font-semibold text-indigo-600 hover:underline">Create an organization</a></p>
+{% endblock %}

@@ -1,0 +1,12 @@
+Django>=5.2,<6.0
+python-dotenv>=1.0
+dj-database-url>=2.2
+psycopg[binary]>=3.2
+Pillow>=10.4
+whitenoise>=6.7
+gunicorn>=23.0
+# Optional (enable by setting CLOUDINARY_URL):
+django-cloudinary-storage>=0.3
+cloudinary>=1.40
+# Coming in later modules:
+qrcode[pil]>=7.4

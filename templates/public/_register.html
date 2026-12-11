@@ -1,0 +1,51 @@
+{# Registration card: ticket choice + the organizer's dynamic form. #}
+<div class="rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl shadow-slate-900/5" style="font-family: var(--font)">
+  <h2 class="text-2xl font-extrabold">Register</h2>
+  <p class="mb-5 text-sm text-slate-500">Free entry · {% if block_reason %}registrations closed{% else %}{{ seats_left }} seat{{ seats_left|pluralize }} left{% endif %}</p>
+
+  {% if block_reason %}
+    <div class="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+      <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0"></i><span>{{ block_reason }}</span>
+    </div>
+    <ul class="mt-4 space-y-2 text-sm">
+      {% for t in tickets %}<li class="flex justify-between"><span>{{ t.name }}</span><span class="text-slate-500">{% if t.is_available %}{{ t.seats_remaining }} left{% else %}Sold out{% endif %}</span></li>{% endfor %}
+    </ul>
+  {% else %}
+    <form method="post" enctype="multipart/form-data" class="space-y-4" x-data="{ loading: false }" @submit="loading = true">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"><i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <fieldset>
+        <legend class="label">Choose a ticket <span class="text-red-500">*</span></legend>
+        <div class="space-y-2">
+          {% with selected=form.ticket_category.value|stringformat:"s" %}
+          {% for t in tickets %}
+          <label class="ticket-option flex cursor-pointer items-center gap-3 rounded-xl border-2 border-slate-200 p-3 transition {% if not t.is_available %}cursor-not-allowed opacity-50{% endif %}">
+            <input type="radio" name="ticket_category" value="{{ t.pk }}" class="h-4 w-4" required style="accent-color: var(--primary)"
+                   {% if not t.is_available %}disabled{% elif selected == t.pk|stringformat:"s" or tickets|length == 1 %}checked{% endif %}>
+            <span class="flex-1"><span class="block font-semibold">{{ t.name }}</span>{% if t.description %}<span class="block text-xs text-slate-500">{{ t.description }}</span>{% endif %}</span>
+            <span class="text-xs font-semibold {% if t.is_available %}text-emerald-600{% else %}text-red-600{% endif %}">{% if t.is_available %}{{ t.seats_remaining }} left{% else %}Sold out{% endif %}</span>
+          </label>
+          {% endfor %}
+          {% endwith %}
+        </div>
+        {% for e in form.ticket_category.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+      </fieldset>
+
+      {% for field in form.dynamic_fields %}
+        {% include "partials/field.html" with field=field %}
+      {% endfor %}
+
+      {% if is_preview %}
+        <button type="button" disabled class="btn btn-accent w-full py-3 text-base">Register (disabled in preview)</button>
+      {% else %}
+        <button class="btn btn-accent w-full py-3 text-base" :disabled="loading">
+          <span x-show="!loading">Complete registration</span><span x-show="loading" x-cloak>Registering…</span>
+        </button>
+      {% endif %}
+      <p class="text-center text-xs text-slate-400">You'll get a confirmation email with your ticket.</p>
+    </form>
+  {% endif %}
+</div>

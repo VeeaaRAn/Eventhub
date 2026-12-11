@@ -1,0 +1,23 @@
+{% extends "partials/auth_shell.html" %}
+{% block title %}Sign up · EventHub{% endblock %}
+{% block width %}max-w-xl{% endblock %}
+{% block form %}
+<h1 class="text-3xl font-extrabold tracking-tight">Create your organization</h1>
+<p class="mt-2 text-slate-500">It takes a minute. You can start creating events straight away.</p>
+<form method="post" enctype="multipart/form-data" class="mt-6 grid gap-4 sm:grid-cols-2" x-data="{ loading: false }" @submit="loading = true">
+  {% csrf_token %}
+  <div class="sm:col-span-2">{% include "partials/field.html" with field=form.name %}</div>
+  {% include "partials/field.html" with field=form.email %}
+  {% include "partials/field.html" with field=form.phone %}
+  {% include "partials/field.html" with field=form.password %}
+  {% include "partials/field.html" with field=form.confirm_password %}
+  <div class="sm:col-span-2">{% include "partials/field.html" with field=form.logo %}</div>
+  <div class="sm:col-span-2">{% include "partials/field.html" with field=form.description %}</div>
+  <div class="sm:col-span-2">
+    <button class="btn-primary w-full py-2.5" :disabled="loading">
+      <span x-show="!loading">Create account</span><span x-show="loading" x-cloak>Creating…</span>
+    </button>
+  </div>
+</form>
+<p class="mt-6 text-center text-sm text-slate-500">Already have an account? <a href="{% url 'accounts:login' %}" class="font-semibold text-indigo-600 hover:underline">Log in</a></p>
+{% endblock %}

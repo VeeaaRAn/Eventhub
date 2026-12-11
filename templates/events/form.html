@@ -1,0 +1,75 @@
+{% extends "app.html" %}
+{% block title %}{% if is_create %}Create event{% else %}Edit {{ event.name }}{% endif %} · EventHub{% endblock %}
+{% block content %}
+{% if is_create %}
+  <a href="{% url 'events:list' %}" class="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><i data-lucide="arrow-left" class="h-4 w-4"></i> Back</a>
+  <h1 class="mb-6 text-3xl font-extrabold tracking-tight">Create an event</h1>
+{% else %}
+  {% include "events/_header.html" %}
+{% endif %}
+
+{% with steps=form.steps %}
+<form method="post" enctype="multipart/form-data"
+      x-data="{ step: {{ start_step }}, total: {{ steps|length }}, loading: false, create: {{ is_create|yesno:'true,false' }},
+                inputs(i) { return [...this.$refs['s' + i].querySelectorAll('input,select,textarea')]; },
+                next() { if (this.inputs(this.step).every(el => el.reportValidity())) this.step++; },
+                submit(e) {
+                  {# Check every step (hidden ones too) and jump to the first problem #}
+                  for (let i = 0; i < this.total; i++) {
+                    const bad = this.inputs(i).find(el => !el.checkValidity());
+                    if (bad) { e.preventDefault(); this.step = i; this.$nextTick(() => bad.reportValidity()); return; }
+                  }
+                  this.loading = true;
+                } }"
+      @submit="submit($event)" novalidate class="grid gap-6 lg:grid-cols-[220px_1fr]">
+  {% csrf_token %}
+
+  {# Step indicator #}
+  <ol class="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1">
+    {% for title, desc, fields in steps %}
+    <li>
+      <button type="button" @click="create ? (step > {{ forloop.counter0 }} && (step = {{ forloop.counter0 }})) : (step = {{ forloop.counter0 }})"
+              class="flex w-full shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition"
+              :class="step === {{ forloop.counter0 }} ? 'bg-white shadow-sm ring-1 ring-slate-200 font-semibold' : 'text-slate-500 hover:bg-white/60'">
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+              :class="step > {{ forloop.counter0 }} ? 'bg-emerald-500 text-white' : (step === {{ forloop.counter0 }} ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600')">
+          <span x-show="step <= {{ forloop.counter0 }}">{{ forloop.counter }}</span><span x-show="step > {{ forloop.counter0 }}" x-cloak>✓</span>
+        </span>
+        <span class="whitespace-nowrap">{{ title }}</span>
+      </button>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div class="card p-6 sm:p-8">
+    {% if form.non_field_errors %}<div class="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for title, desc, fields in steps %}
+    <fieldset x-ref="s{{ forloop.counter0 }}" x-show="step === {{ forloop.counter0 }}" {% if forloop.counter0 != start_step %}x-cloak{% endif %}>
+      <legend class="text-xl font-bold">{{ title }}</legend>
+      <p class="mb-6 text-sm text-slate-500">{{ desc }}</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in fields %}
+          <div class="{% if field.name in 'name description slug venue banner logo promo_video_url' %}sm:col-span-2{% endif %}">
+            {% include "partials/field.html" with field=field %}
+            {% if field.name == 'banner' and form.instance.banner %}<img src="{{ form.instance.banner.url }}" class="mt-2 h-24 rounded-lg object-cover" alt="Current banner">{% endif %}
+            {% if field.name == 'logo' and form.instance.logo %}<img src="{{ form.instance.logo.url }}" class="mt-2 h-16 rounded-lg object-cover" alt="Current logo">{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+
+    <div class="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
+      <button type="button" class="btn-secondary" x-show="step > 0" @click="step--"><i data-lucide="arrow-left" class="h-4 w-4"></i> Back</button>
+      <span x-show="step === 0"></span>
+      <div class="flex gap-2">
+        <button type="button" class="btn-primary" x-show="create && step < total - 1" @click="next()">Next <i data-lucide="arrow-right" class="h-4 w-4"></i></button>
+        <button class="btn-primary" x-show="!create || step === total - 1" :disabled="loading" {% if is_create %}x-cloak{% endif %}>
+          <span x-show="!loading">{% if is_create %}Create event{% else %}Save changes{% endif %}</span><span x-show="loading" x-cloak>Saving…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}You're registered · {{ event.name }}{% endblock %}
+{% block head %}
+<style>:root { --primary: {{ event.landing_page.primary_color|default:'#4f46e5' }}; } .accent-bg { background: var(--primary); } .accent { color: var(--primary); }</style>
+{% endblock %}
+{% block body %}
+<div class="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 px-4 py-12">
+  <div class="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div class="accent-bg px-8 py-10 text-center text-white">
+      <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/20"><i data-lucide="check" class="h-9 w-9"></i></span>
+      <h1 class="mt-4 text-3xl font-extrabold">You're in!</h1>
+      <p class="mt-1 text-white/85">Your registration for <strong>{{ event.name }}</strong> is confirmed.</p>
+    </div>
+    <div class="relative px-8 py-8">
+      <div class="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-slate-100"></div>
+      <div class="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-slate-100"></div>
+      <div class="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+        <img src="{{ qr }}" alt="QR code for {{ reg.registration_id }}" class="h-36 w-36 rounded-xl border border-slate-200">
+        <dl class="flex-1 space-y-3 text-sm">
+          <div><dt class="text-xs uppercase tracking-wide text-slate-500">Registration ID</dt><dd class="font-mono text-lg font-bold">{{ reg.registration_id }}</dd></div>
+          <div><dt class="text-xs uppercase tracking-wide text-slate-500">Name</dt><dd class="font-semibold">{{ reg.full_name }}</dd></div>
+          <div><dt class="text-xs uppercase tracking-wide text-slate-500">Ticket</dt><dd class="font-semibold">{{ reg.ticket_category.name }}</dd></div>
+          <div><dt class="text-xs uppercase tracking-wide text-slate-500">When</dt><dd>{{ event.date|date:"D, j M Y" }} · {{ event.start_time|time:"g:i A" }}</dd></div>
+          <div><dt class="text-xs uppercase tracking-wide text-slate-500">Where</dt><dd>{% if event.mode == 'online' %}Online{% else %}{{ event.venue }}{% endif %}</dd></div>
+        </dl>
+      </div>
+      <p class="mt-6 rounded-xl bg-slate-50 p-3 text-center text-sm text-slate-600">A confirmation email has been sent to <strong>{{ reg.email }}</strong>. Show this QR code at the entrance.</p>
+      <div class="mt-6 flex flex-col gap-2 sm:flex-row">
+        <a href="{% url 'registrations:ticket_qr' reg.registration_id %}" class="btn accent-bg flex-1 py-2.5 text-white hover:opacity-90"><i data-lucide="download" class="h-4 w-4"></i> Download ticket QR</a>
+        <a href="{{ event.get_public_url }}" class="btn-secondary flex-1 py-2.5">Back to event</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

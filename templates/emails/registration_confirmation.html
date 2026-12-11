@@ -1,0 +1,20 @@
+<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#111827">
+  <div style="background:{{ event.landing_page.primary_color|default:'#4f46e5' }};color:#fff;padding:28px;border-radius:16px 16px 0 0;text-align:center">
+    <h1 style="margin:0;font-size:24px">You're registered!</h1>
+    <p style="margin:8px 0 0">{{ event.name }}</p>
+  </div>
+  <div style="border:1px solid #e5e7eb;border-top:0;padding:24px;border-radius:0 0 16px 16px">
+    <p>Hi {{ reg.full_name }},</p>
+    <p>Your registration is confirmed. Here are your details:</p>
+    <table style="width:100%;font-size:14px;border-collapse:collapse">
+      <tr><td style="padding:6px 0;color:#6b7280">Registration ID</td><td style="font-family:monospace;font-weight:bold">{{ reg.registration_id }}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Ticket</td><td>{{ reg.ticket_category.name }}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Date</td><td>{{ event.date|date:"l, j F Y" }}, {{ event.start_time|time:"g:i A" }}</td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280">Where</td><td>{% if event.mode == 'online' %}Online{% else %}{{ event.venue }}{% endif %}</td></tr>
+    </table>
+    <p style="margin-top:24px;text-align:center">
+      <a href="{{ confirmation_url }}" style="background:{{ event.landing_page.primary_color|default:'#4f46e5' }};color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">View ticket &amp; QR code</a>
+    </p>
+    <p style="color:#6b7280;font-size:13px">See you there!<br>{{ event.organizer_name|default:event.organization.name }}</p>
+  </div>
+</div>

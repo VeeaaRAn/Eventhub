@@ -1,0 +1,187 @@
+{% extends "app.html" %}
+{% block title %}Landing page · {{ event.name }}{% endblock %}
+{% block content %}
+{% include "events/_header.html" %}
+
+{{ state|json_script:"landing-state" }}
+{{ schemas|json_script:"section-schemas" }}
+
+<form method="post" enctype="multipart/form-data" x-data="landingBuilder" @submit="submit" class="grid gap-6 xl:grid-cols-[1fr_340px]">
+  {% csrf_token %}
+  <input type="hidden" name="payload" x-ref="payload">
+
+  {# ---------- Left: content ---------- #}
+  <div class="space-y-6">
+    <section class="card">
+      <h2 class="mb-4 font-bold">Hero</h2>
+      <div class="grid gap-4">
+        <div><label class="label">Page heading</label><input class="input" x-model="state.heading" maxlength="200" placeholder="{{ event.name }}"></div>
+        <div><label class="label">Subheading / tagline</label><input class="input" x-model="state.subheading" maxlength="300" placeholder="One line that makes people want to come"></div>
+        <div>
+          <label class="label">Banner image</label>
+          {% if landing.banner %}
+            <div class="mb-2 flex items-center gap-3"><img src="{{ landing.banner.url }}" class="h-16 w-28 rounded-lg object-cover" alt="">
+              <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remove_banner" value="1"> Remove</label></div>
+          {% elif event.banner %}<p class="mb-2 text-xs text-slate-500">Using the event banner. Upload one to override it.</p>{% endif %}
+          <input type="file" name="banner" accept="image/*" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-bold">Sections <span class="text-sm font-normal text-slate-500">(shown top to bottom)</span></h2>
+        <div class="flex gap-2">
+          <select class="input w-auto" x-model="newType">
+            <template x-for="(sc, type) in schemas" :key="type"><option :value="type" x-text="sc.label"></option></template>
+          </select>
+          <button type="button" class="btn-secondary" @click="addSection()"><i data-lucide="plus" class="h-4 w-4"></i> Add</button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <template x-for="(s, i) in state.sections" :key="s.id">
+          <div class="card p-0" :class="!s.visible && 'opacity-60'">
+            <div class="flex items-center gap-2 border-b border-slate-100 px-4 py-3">
+              <button type="button" class="rounded p-1 text-slate-400 hover:bg-slate-100" @click="openId = openId === s.id ? null : s.id" aria-label="Expand">
+                <span x-text="openId === s.id ? '▾' : '▸'"></span>
+              </button>
+              <input class="min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-semibold focus:bg-slate-50 focus:outline-none" x-model="s.title" maxlength="120">
+              <span class="badge hidden bg-slate-100 text-slate-500 sm:inline-flex" x-text="schemas[s.type].label"></span>
+              <label class="flex items-center gap-1 text-xs text-slate-500"><input type="checkbox" x-model="s.visible"> Show</label>
+              <button type="button" class="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)" title="Move up">↑</button>
+              <button type="button" class="rounded p-1.5 hover:bg-slate-100 disabled:opacity-30" :disabled="i === state.sections.length - 1" @click="move(i, 1)" title="Move down">↓</button>
+              <button type="button" class="rounded p-1.5 text-red-500 hover:bg-red-50" @click="removeSection(i)" title="Remove">✕</button>
+            </div>
+            <div class="space-y-4 p-4" x-show="openId === s.id">
+              <template x-if="schemas[s.type].body">
+                <div><label class="label">Text</label><textarea class="input" rows="4" x-model="s.content.body" placeholder="Write something about this section…"></textarea></div>
+              </template>
+              <template x-if="schemas[s.type].item_fields.length">
+                <div>
+                  <div class="space-y-3">
+                    <template x-for="(item, j) in s.content.items" :key="j">
+                      <div class="relative rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div class="mb-2 flex items-center justify-between">
+                          <span class="text-xs font-semibold uppercase tracking-wide text-slate-500" x-text="schemas[s.type].item_label + ' ' + (j + 1)"></span>
+                          <div class="flex gap-1 text-sm">
+                            <button type="button" class="rounded px-1.5 hover:bg-white disabled:opacity-30" :disabled="j === 0" @click="moveItem(s, j, -1)">↑</button>
+                            <button type="button" class="rounded px-1.5 hover:bg-white disabled:opacity-30" :disabled="j === s.content.items.length - 1" @click="moveItem(s, j, 1)">↓</button>
+                            <button type="button" class="rounded px-1.5 text-red-500 hover:bg-white" @click="s.content.items.splice(j, 1)">✕</button>
+                          </div>
+                        </div>
+                        <div class="grid gap-2 sm:grid-cols-2">
+                          <template x-for="f in schemas[s.type].item_fields" :key="f[0]">
+                            <div :class="f[2] === 'textarea' && 'sm:col-span-2'">
+                              <label class="mb-0.5 block text-xs text-slate-500" x-text="f[1]"></label>
+                              <template x-if="f[2] === 'textarea'"><textarea class="input" rows="2" x-model="item[f[0]]"></textarea></template>
+                              <template x-if="f[2] !== 'textarea'"><input class="input" :type="f[2] === 'url' ? 'url' : 'text'" x-model="item[f[0]]" :placeholder="f[2] === 'url' ? 'https://…' : ''"></template>
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                  <button type="button" class="btn-secondary btn-sm mt-3" @click="addItem(s)"><i data-lucide="plus" class="h-3.5 w-3.5"></i> <span x-text="'Add ' + schemas[s.type].item_label.toLowerCase()"></span></button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+        <p x-show="!state.sections.length" class="card text-center text-sm text-slate-500">No sections yet. Add one above.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="mb-1 font-bold">Image gallery</h2>
+      <p class="mb-4 text-sm text-slate-500">Uploaded images appear in a gallery on the page. Copy an image's link to use it as a speaker photo or sponsor logo.</p>
+      {% if images %}
+      <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {% for img in images %}
+        <div class="group relative overflow-hidden rounded-xl border border-slate-200">
+          <img src="{{ img.image.url }}" class="h-24 w-full object-cover" alt="">
+          <div class="flex items-center justify-between bg-white px-2 py-1 text-xs">
+            <button type="button" class="text-indigo-600 hover:underline" @click="navigator.clipboard.writeText('{{ img.image.url|escapejs }}')">Copy link</button>
+            <label class="flex items-center gap-1 text-red-600"><input type="checkbox" name="delete_images" value="{{ img.pk }}"> Delete</label>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <input type="file" name="images" accept="image/*" multiple class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-indigo-700">
+    </section>
+  </div>
+
+  {# ---------- Right: appearance ---------- #}
+  <aside class="space-y-6 xl:sticky xl:top-6 xl:self-start">
+    <section class="card">
+      <h2 class="mb-4 font-bold">Template</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <template x-for="t in templates" :key="t[0]">
+          <button type="button" @click="state.template = t[0]" class="rounded-xl border-2 p-2 text-left transition" :class="state.template === t[0] ? 'border-indigo-600 ring-4 ring-indigo-100' : 'border-slate-200 hover:border-slate-300'">
+            <div class="mb-2 h-16 overflow-hidden rounded-lg" :style="`background:${state.background_color}`">
+              <template x-if="t[0] === 'classic'"><div class="flex h-full flex-col"><div class="h-8" :style="`background:${state.primary_color}`"></div><div class="flex flex-1 gap-1 p-1"><div class="flex-[2] rounded bg-slate-200"></div><div class="flex-1 rounded bg-slate-300"></div></div></div></template>
+              <template x-if="t[0] === 'modern'"><div class="flex h-full gap-1 p-1" :style="`background:${state.primary_color}`"><div class="flex-1 space-y-1 p-1"><div class="h-2 w-3/4 rounded bg-white/80"></div><div class="h-2 w-1/2 rounded bg-white/50"></div></div><div class="flex-1 rounded bg-white/30"></div></div></template>
+            </div>
+            <span class="text-sm font-semibold" x-text="t[1]"></span>
+          </button>
+        </template>
+      </div>
+    </section>
+
+    <section class="card space-y-4">
+      <h2 class="font-bold">Appearance</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <div><label class="mb-1 block text-xs text-slate-500">Primary</label><input type="color" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300" x-model="state.primary_color"></div>
+        <div><label class="mb-1 block text-xs text-slate-500">Background</label><input type="color" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300" x-model="state.background_color"></div>
+        <div><label class="mb-1 block text-xs text-slate-500">Text</label><input type="color" class="h-10 w-full cursor-pointer rounded-lg border border-slate-300" x-model="state.text_color"></div>
+      </div>
+      <div>
+        <label class="label">Font</label>
+        <select class="input" x-model="state.font_family">
+          {% for f in fonts %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="rounded-xl border border-slate-200 p-4" :style="`background:${state.background_color};color:${state.text_color};font-family:'${state.font_family}',sans-serif`">
+        <p class="text-lg font-bold" x-text="state.heading || '{{ event.name|escapejs }}'"></p>
+        <p class="text-sm opacity-75" x-text="state.subheading || 'Your tagline'"></p>
+        <span class="mt-3 inline-block rounded-lg px-3 py-1.5 text-sm font-semibold text-white" :style="`background:${state.primary_color}`">Register now</span>
+      </div>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&family=Roboto:wght@400;700&family=Montserrat:wght@400;700&family=Lora:wght@400;700&family=Playfair+Display:wght@400;700&display=swap">
+    </section>
+
+    <div class="card space-y-2">
+      <button name="then" value="save" class="btn-primary w-full"><i data-lucide="save" class="h-4 w-4"></i> Save</button>
+      <button name="then" value="preview" formtarget="_blank" class="btn-secondary w-full"><i data-lucide="eye" class="h-4 w-4"></i> Save &amp; preview</button>
+    </div>
+  </aside>
+</form>
+{% endblock %}
+
+{% block head %}
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.data('landingBuilder', () => ({
+    state: JSON.parse(document.getElementById('landing-state').textContent),
+    schemas: JSON.parse(document.getElementById('section-schemas').textContent),
+    templates: [{% for v, l in templates %}['{{ v }}', '{{ l }}'],{% endfor %}],
+    newType: 'about',
+    openId: null,
+    init() { this.state.sections.forEach(s => { s.content = s.content || {}; s.content.items = s.content.items || []; }); },
+    move(i, d) { const s = this.state.sections; s.splice(i + d, 0, s.splice(i, 1)[0]); },
+    moveItem(sec, j, d) { const it = sec.content.items; it.splice(j + d, 0, it.splice(j, 1)[0]); },
+    removeSection(i) { if (confirm('Remove this section?')) this.state.sections.splice(i, 1); },
+    addSection() {
+      const id = Math.random().toString(36).slice(2, 10);
+      this.state.sections.push({ id, type: this.newType, title: this.schemas[this.newType].label, visible: true, content: { body: '', items: [] } });
+      this.openId = id;
+    },
+    addItem(sec) {
+      const item = {}; this.schemas[sec.type].item_fields.forEach(f => item[f[0]] = '');
+      sec.content.items.push(item);
+    },
+    submit() { this.$refs.payload.value = JSON.stringify(this.state); },
+  }));
+});
+</script>
+{% endblock %}

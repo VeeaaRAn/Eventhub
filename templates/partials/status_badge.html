@@ -1,0 +1,11 @@
+{% with s=event.display_status %}
+<span class="badge
+  {% if s.1 == 'green' %}bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200
+  {% elif s.1 == 'amber' %}bg-amber-50 text-amber-700 ring-1 ring-amber-200
+  {% elif s.1 == 'orange' %}bg-orange-50 text-orange-700 ring-1 ring-orange-200
+  {% elif s.1 == 'red' %}bg-red-50 text-red-700 ring-1 ring-red-200
+  {% else %}bg-slate-100 text-slate-600 ring-1 ring-slate-200{% endif %}">
+  <span class="h-1.5 w-1.5 rounded-full {% if s.1 == 'green' %}bg-emerald-500{% elif s.1 == 'amber' %}bg-amber-500{% elif s.1 == 'orange' %}bg-orange-500{% elif s.1 == 'red' %}bg-red-500{% else %}bg-slate-400{% endif %}"></span>
+  {{ s.0 }}
+</span>
+{% endwith %}
