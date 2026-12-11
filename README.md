@@ -2,7 +2,7 @@
 
 A small event platform where organizations sign up, create events, design a public page for each one without writing code, and collect free registrations.
 
-**Live demo:** _add link_ · **Demo video:** _add link_
+**Live demo:** https://eventhub-q3uh.onrender.com/accounts/login/?next=/ · **Demo video:** (https://youtu.be/RNL7cu04k8o)
 
 ## What it does
 
@@ -101,7 +101,6 @@ Bonus items I added: the admin panel, QR code tickets, a second template, regist
 - Sections are reordered with up/down buttons, not drag-and-drop.
 - Tailwind loads from its CDN to keep setup simple. A production build would compile it.
 - Uploaded files aren't virus-scanned.
-- _anything else found during testing_
 
 ## Assumptions
 
